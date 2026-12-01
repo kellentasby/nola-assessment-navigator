@@ -70,4 +70,17 @@ export function nearestParcel(lat, lon, maxMeters = 60) {
   }
   return best ? { pid: best, meters: Math.round(Math.sqrt(bd)) } : null;
 }
+// Parcel IDs grouped by census block group and by ZIP (for nearby similar homes).
+let BYBG = null, BYZIP = null;
+export function neighbors() {
+  load();
+  if (!BYBG) {
+    BYBG = new Map(); BYZIP = new Map();
+    for (const [id, g] of GEO) {
+      if (g.bg) { if (!BYBG.has(g.bg)) BYBG.set(g.bg, []); BYBG.get(g.bg).push(id); }
+      if (g.zip) { if (!BYZIP.has(g.zip)) BYZIP.set(g.zip, []); BYZIP.get(g.zip).push(id); }
+    }
+  }
+  return { geo: id => GEO.get(String(id)) || null, bg: k => BYBG.get(k) || [], zip: k => BYZIP.get(k) || [] };
+}
 export function hasLocations() { load(); for (const g of GEO.values()) return g.lat != null; return false; }

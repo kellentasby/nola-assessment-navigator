@@ -162,3 +162,7 @@ export function suggest(text, max = 8) {
   for (const list of INDEX.values()) { for (const r of list) if (r._squash && r._squash.startsWith(sq)) { push(r); break; } if (out.length >= max) break; }
   return out;
 }
+
+// For lib/comps.mjs: raw roll rows and the same assessment math used for lookups.
+export function rawRecord(pid) { load(); return BY_PID.get(String(pid).toUpperCase()) || null; }
+export function assessRaw(r) { load(); return assess(r); }
