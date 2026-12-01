@@ -197,6 +197,28 @@ table.cmp td.hi{color:var(--prop-c);font-weight:800}
 .facts legend{font-weight:700;font-size:13px;color:var(--prop-c);padding:0 4px}
 .facts label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .facts select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:var(--surface);color:var(--ink)}
+.tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.tag.off{background:var(--value-t,#e6efff);color:var(--value-c,#2563c9)}
+.tag.est{background:var(--reval-t,#fff1e0);color:var(--reval-c,#b45309)}
+.pcard .oelegend{font-size:12px;color:var(--muted);margin:4px 0 6px}
+.pcard .comps{margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.pcard .comps h5{margin:0 0 4px;font-size:14.5px;color:var(--prop-c)}
+.pcard .comps .sum{font-size:13.5px;margin:2px 0 6px;line-height:1.45}
+.pcard .comps .tw{overflow-x:auto}
+.pcard .comps table{border-collapse:collapse;width:100%;font-size:12px}
+.pcard .comps td small{display:block;color:var(--muted);font-weight:500;font-size:11px}
+.pcard .comps th,.pcard .comps td{padding:4px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pcard .comps th:first-child,.pcard .comps td:first-child{text-align:left;white-space:normal}
+.pcard .comps thead th{border-top:0;color:var(--muted);font-weight:700}
+.pcard .comps tr.me td{font-weight:800;background:var(--prop-t)}
+.pcard .comps .compsmap{height:240px;border-radius:10px;border:1px solid var(--line);margin-top:4px;z-index:0}
+.pcard .comps .cmlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:6px}
+.pcard .comps .cmlegend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.pcard .comps .cmnote{font-size:11.5px;color:var(--muted);margin-top:3px}
+.pcard .comps .cn{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;color:#fff;font-size:10.5px;font-weight:800;margin-right:5px;vertical-align:1px}
+.pcard .comps .cn.h{background:#2563c9}.pcard .comps .cn.s{background:#c26a0a}
+.pcard .comps details{font-size:12px;color:var(--muted);margin-top:6px}
+.pcard .comps .hi{color:#b42318;font-weight:700}.pcard .comps .lo{color:#17855a;font-weight:700}
 .pcard .eval{margin-top:6px;font-size:13px;color:var(--muted)}
 .pcard .todo{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 .pcard .todo b{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--prop-c)}
@@ -522,21 +544,56 @@ function offlineAnswer(question){
 
 const money=n=>n==null?"–":"$"+Number(n).toLocaleString("en-US",{maximumFractionDigits:0});
 const money2=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const OFF='<span class="tag off" title="From the official 2026 Orleans tax roll">Official</span>';
+const EST='<span class="tag est" title="This site\'s own math, not the bill or the Assessor\'s value">Estimate</span>';
+const sgn=n=>n==null?"–":n===0?"about the same":(n>0?"+":"")+n+"%";
+const CMAP={};
+function drawCompsMap(el){
+  const r=CMAP[el.dataset.cmap]; if(!r||el.dataset.done) return; el.dataset.done=1; const c=r.comps;
+  const pts=[{lat:c.this_home_location.lat,lon:c.this_home_location.lon,n:"★",color:"#0f7b83",label:"This home: "+r.roll_address,sub:`Roll value ${money(r.market_value)} · est. tax ${money(r.est_2026_tax)}`}];
+  c.similar_homes.forEach((x,i)=>{if(x.lat) pts.push({lat:x.lat,lon:x.lon,n:i+1,color:"#2563c9",label:`${i+1}. ${x.address}`,sub:`Similar home · roll value ${money(x.market_value)} · est. tax ${money(x.est_2026_tax)}${x.homestead?" · homestead":""}`});});
+  (c.nearby_sales||[]).forEach((x,i)=>{if(x.lat) pts.push({lat:x.lat,lon:x.lon,n:"ABCDE"[i],color:"#c26a0a",label:`${"ABCDE"[i]}. ${x.address}`,sub:`Sold ${x.sold} for ${money(x.sale_price)} · roll value ${money(x.roll_value)} · roll ÷ sale ${x.roll_to_sale.toFixed(2)}`});});
+  drawMap(el,pts);
+}
+new MutationObserver(()=>document.querySelectorAll(".compsmap:not([data-done])").forEach(drawCompsMap)).observe(document.body,{childList:true,subtree:true});
+function compsBox(r){
+  const c=r.comps; if(!c) return "";
+  if(c.note&&!c.similar_homes) return `<div class="comps"><h5>Similar homes nearby</h5><div class="sum">${esc(c.note)}</div></div>`;
+  const S=c.similar_summary, T=c.sales_summary, cite=`<a class="cite" href="#src-S27">S27</a>`;
+  const ratioCls=v=>v>1.05?"hi":v<0.85?"lo":"";
+  let h=`<div class="comps"><h5>Similar homes nearby ${EST}</h5>`;
+  if(S) h+=`<div class="sum">${S.count} similar homes in the ${esc(c.area.replace(/^same /,"same "))} have a median roll value of <b>${money(S.median_market_value)}</b>; this home's is ${money(r.market_value)} (<b>${sgn(S.this_home_vs_median_pct)}</b>). Their median estimated tax is ${money(S.median_est_tax)}; this home's is ${sgn(S.this_home_tax_vs_median_pct)}. ${cite}</div>
+  <div class="tw"><table><thead><tr><th>Address</th><th>Roll value</th><th>Est. tax</th></tr></thead><tbody>
+  <tr class="me"><td>This home<small>${r.homestead_exemption>0?"homestead":"no homestead"} · ${r.assessed_pct_of_market??"–"}% assessed</small></td><td>${money(r.market_value)}</td><td>${money(r.est_2026_tax)}</td></tr>
+  ${c.similar_homes.map((x,i)=>`<tr><td><span class="cn h">${i+1}</span>${esc(x.address)}<small>${x.homestead?"homestead":"no homestead"} · ${x.assessed_pct_of_market}% assessed${x.frozen?", frozen":""}</small></td><td>${money(x.market_value)}</td><td>${money(x.est_2026_tax)}</td></tr>`).join("")}</tbody></table></div>`;
+  if(T){
+    h+=`<h5 style="margin-top:10px">Nearby sales of similar homes ${EST}</h5><div class="sum">${T.count} similar homes in the ${esc(c.sales_area)} sold (Jul 2021–Jun 2024) for a median of <b>${money(T.median_sale_price)}</b>; this home's roll value is <b>${sgn(T.this_home_roll_vs_median_sale_pct)}</b> vs. that. Their roll values were a median <b>${T.median_roll_to_sale.toFixed(2)}×</b> their sale prices (citywide: ${c.citywide.median_roll_to_sale.toFixed(2)}×). ${cite}</div>
+    <div class="tw"><table><thead><tr><th>Address</th><th>Sale price</th><th>Roll ÷ sale</th></tr></thead><tbody>
+    ${c.this_home_sale?`<tr class="me"><td>This home<small>sold ${esc(c.this_home_sale.sold)} · roll ${money(r.market_value)}</small></td><td>${money(c.this_home_sale.sale_price)}</td><td>${c.this_home_sale.roll_to_sale.toFixed(2)}</td></tr>`:""}
+    ${c.nearby_sales.map((x,i)=>`<tr><td><span class="cn s">${"ABCDE"[i]}</span>${esc(x.address)}<small>sold ${esc(x.sold)} · roll ${money(x.roll_value)}</small></td><td>${money(x.sale_price)}</td><td class="${ratioCls(x.roll_to_sale)}">${x.roll_to_sale.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+  } else if(c.sales_note) h+=`<div class="sum">${esc(c.sales_note)}</div>`;
+  const hasMap=c.this_home_location&&(c.similar_homes.some(x=>x.lat)||(c.nearby_sales||[]).some(x=>x.lat));
+  if(hasMap){CMAP[r.parcel_id]=r; h+=`<h5 style="margin-top:10px">Map of these homes</h5><div class="compsmap" data-cmap="${esc(r.parcel_id)}"></div><div class="cmlegend"><span><i style="background:#0f7b83"></i>This home</span><span><i style="background:#2563c9"></i>Similar homes 1–${c.similar_homes.length}</span>${T?`<span><i style="background:#c26a0a"></i>Sold homes A–${"ABCDE"[c.nearby_sales.length-1]}</span>`:""}</div><div class="cmnote">Drag to move, use + and − (or pinch) to zoom, tap a pin for details. Points are Census Geocoder locations and can be off by a few houses.</div>`;}
+  h+=`<details><summary>How these were picked and what they mean</summary><p>${esc(c.method)} ${c.sales_method?esc(c.sales_method):""}</p><p>Roll ÷ sale under 1.00 means the 2023 roll value is below what the home sold for. Sale dates differ from the Jan 1, 2023 valuation date. This is context for gathering evidence (the Board of Review looks at comparable sales <a class="cite" href="#src-S1">S1</a>), not an appraisal and not a sign that any value is right or wrong.</p></details></div>`;
+  return h;
+}
 function card(r){
   if(r.status==="MATCHED"){
     const ex=[["Homestead",r.homestead_exemption],["Veteran",r.veteran_exemption],["First responder",r.first_responder_exemption],["Other",r.other_exemption]].filter(x=>x[1]>0);
     const w=r.ward_comparison;
     return `<article class="pcard"><h4>${r._n?`<span class="pin-n">${r._n}</span> `:""}${esc(r.roll_address)}</h4><div class="sub">Parcel ${esc(r.parcel_id)} · ${esc(r.bank)} · ward code ${esc(r.ward_code)} · ${esc((r.use||"").toLowerCase())}</div>
-    <dl><dt>Market value</dt><dd>${money(r.market_value)}</dd><dt>Land / building</dt><dd>${money(r.land_value)} / ${money(r.building_value)}</dd>
-    <dt>Assessed value</dt><dd>${money(r.assessed_value)}${r.assessed_pct_of_market!=null?` (${r.assessed_pct_of_market}%)`:""}</dd>
+    <div class="oelegend">${OFF} from the 2026 tax roll. ${EST} this site's math, not your bill or the Assessor's value.</div>
+    <dl><dt>Market value ${OFF}</dt><dd>${money(r.market_value)}</dd><dt>Land / building</dt><dd>${money(r.land_value)} / ${money(r.building_value)}</dd>
+    <dt>Assessed value ${OFF}</dt><dd>${money(r.assessed_value)}${r.assessed_pct_of_market!=null?` (${r.assessed_pct_of_market}%)`:""}</dd>
     ${ex.map(x=>`<dt>${x[0]} exemption</dt><dd>−${money(x[1])}</dd>`).join("")}
-    <dt>Taxable value</dt><dd>${money(r.taxable_value)}</dd></dl>
-    <div class="tax"><span>Est. 2026 tax</span><span>${money2(r.est_2026_tax)}</span></div>
+    <dt>Taxable value ${OFF}</dt><dd>${money(r.taxable_value)}</dd></dl>
+    <div class="tax"><span>Est. 2026 tax ${EST}</span><span>${money2(r.est_2026_tax)}</span></div>
     ${r.tax_eval?`<div class="eval">About ${money(r.tax_eval.monthly_equivalent)}/month · ${r.tax_eval.effective_rate_pct_of_market}% of market value${r.tax_eval.homestead_saves?` · homestead saves about ${money(r.tax_eval.homestead_saves)}`:""}</div>`:""}
+    ${compsBox(r)}
     ${w?`<div class="cmp">Ward median ${money(w.ward_median_value)} · this home is in the ${esc(w.value_band_in_ward)} of its ward</div>`:""}
     ${mkt(r)}
     ${r.flags&&r.flags.length?`<ul>${r.flags.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}
-    ${r.options&&r.options.length?`<div class="todo"><b>What you could do</b><ol>${r.options.map(o=>`<li>${esc(o.title)}${o.est_savings?` <span class="save">(~${money(o.est_savings)}/yr)</span>`:""}</li>`).join("")}</ol></div>`:""}
+    ${r.options&&r.options.length?`<div class="todo"><b>What you could do</b><ol>${r.options.map(o=>`<li>${esc(o.title)}${o.est_savings?` <span class="save">(~${money(o.est_savings)}/yr, estimate)</span>`:""}</li>`).join("")}</ol></div>`:""}
     ${r.options?`<button class="btn-ghost plan" type="button" data-plan="${esc(r.roll_address)}">Get my plan for this property</button>`:""}</article>`;
   }
   if(r.status==="AMBIGUOUS") return `<article class="pcard miss"><h4>${esc(r.input)}</h4><div class="sub">More than one match. ${esc(r.hint||"")}</div>${(r.options||[]).map(o=>{const pid=(o.match(/parcel ([^)]+)/)||[])[1]||"";return `<button class="opt" type="button" data-pid="${esc(pid)}">${esc(o)}</button>`}).join("")}</article>`;
@@ -545,7 +602,7 @@ function card(r){
 function mkt(r){
   const m=r.market; if(!m) return "";
   const z=m.zillow, b=m.block_group, pct=n=>(n>0?"+":"")+n+"%";
-  let h=`<div class="mkt"><b>Neighborhood market</b> (context, not a value opinion)<br>`;
+  let h=`<div class="mkt"><b>ZIP market trend</b> ${EST} (context, not a value opinion)<br>`;
   if(z) h+=`ZIP ${esc(m.zip)} typical home (Zillow): ${money(z.typical_value_jan_2023)} in Jan 2023 → ${money(z.typical_value_latest)} in ${esc(m.latest_month)} (${pct(z.change_since_jan_2023_pct)}; last 12 months ${pct(z.change_last_12_months_pct)}) <a class="cite" href="${BYID.S23.url}" target="_blank" rel="noopener">S23</a><br>`;
   if(m.if_value_moved_with_zip) h+=`If this home moved with its ZIP: about ${money(m.if_value_moved_with_zip)} (Estimate, not the Assessor's next value)<br>`;
   if(b) h+=`Census block group: median home value ${money(b.acs_median_home_value)} (owner-reported), median income ${money(b.median_household_income)}${m.vs_block_group_roll_median_pct!=null?`; this home is ${pct(m.vs_block_group_roll_median_pct)} vs. the area's roll median`:""} <a class="cite" href="${BYID.S24.url}" target="_blank" rel="noopener">S24</a>`;
@@ -595,16 +652,18 @@ function compareTable(list){
   if(m.length<2) return "";
   const pct=n=>n==null?"–":(n>0?"+":"")+n+"%";
   const rows=[
-    ["Market value",r=>r.market_value,money],
-    ["Assessed value",r=>r.assessed_value,money],
+    ["Market value (official)",r=>r.market_value,money],
+    ["Assessed value (official)",r=>r.assessed_value,money],
     ["Exemptions",r=>r.homestead_exemption+r.veteran_exemption+r.other_exemption+r.first_responder_exemption,v=>v?"−"+money(v):"none"],
-    ["Taxable value",r=>r.taxable_value,money],
-    ["Est. 2026 tax",r=>r.est_2026_tax,money2,"low"],
-    ["Per month",r=>r.tax_eval?.monthly_equivalent,money],
+    ["Taxable value (official)",r=>r.taxable_value,money],
+    ["Est. 2026 tax (estimate)",r=>r.est_2026_tax,money2,"low"],
+    ["Per month (estimate)",r=>r.tax_eval?.monthly_equivalent,money],
     ["Tax as % of value",r=>r.tax_eval?.effective_rate_pct_of_market,v=>v==null?"–":v+"%"],
     ["Homestead on file",r=>r.homestead_exemption>0?"Yes":"No",v=>v],
     ["Value rank in its ward",r=>r.ward_comparison?.value_band_in_ward,v=>v?v+" band":"–"],
     ["ZIP change since 2023",r=>r.market?.zillow?.change_since_jan_2023_pct,pct],
+    ["Vs. similar homes nearby (estimate)",r=>r.comps?.similar_summary?.this_home_vs_median_pct,pct],
+    ["Roll vs. nearby sales (estimate)",r=>r.comps?.sales_summary?.this_home_roll_vs_median_sale_pct,pct],
   ];
   const head=`<tr><th></th>${m.map((r,i)=>`<th>${r._n?`<span class="pin-n">${r._n}</span>`:""}${esc(r.roll_address)}</th>`).join("")}</tr>`;
   const body=rows.map(([k,f,fmt,flag])=>{const vals=m.map(f);const lo=flag==="low"?Math.min(...vals.filter(v=>typeof v==="number")):null;
