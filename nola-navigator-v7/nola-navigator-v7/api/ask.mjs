@@ -8,6 +8,7 @@
 import { buildRules } from "../kb.mjs";
 import { lookup, findAddresses } from "../lib/parcels.mjs";
 import { options, taxEvaluation, normalizeFacts } from "../lib/options.mjs";
+import { comps } from "../lib/comps.mjs";
 import { market } from "../lib/market.mjs";
 
 const PRIMARY = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -83,9 +84,9 @@ export async function POST(request) {
   const asked = Array.isArray(body?.addresses) ? body.addresses.map(String) : [];
   const addrs = [...new Set([...asked, ...findAddresses(messages.at(-1).content)])].slice(0, 10);
   const facts = normalizeFacts(body?.facts);
-  const properties = addrs.map(a => { try { const r = lookup(a); if (r.status === "MATCHED") { r.tax_eval = taxEvaluation(r); r.options = options(r, facts); try { r.market = market(r); } catch (e) { console.error("market failed", e); } } return r; } catch (e) { console.error("lookup failed", e); return { input: a, status: "ERROR" }; } });
+  const properties = addrs.map(a => { try { const r = lookup(a); if (r.status === "MATCHED") { r.tax_eval = taxEvaluation(r); r.options = options(r, facts); try { r.market = market(r); } catch (e) { console.error("market failed", e); } try { r.comps = comps(r); } catch (e) { console.error("comps failed", e); } } return r; } catch (e) { console.error("lookup failed", e); return { input: a, status: "ERROR" }; } });
   let system = buildRules(today);
-  if (properties.length) system += `\n\nPROPERTY RECORDS FOR THIS QUESTION [S21] (market = Layer 3 context [S23] [S24]) (looked up in the 2026 tax roll for the addresses the owner typed; JSON):\n${JSON.stringify(properties)}\n\nowner_facts (ticked by the owner, not verified): ${JSON.stringify(facts)}`;
+  if (properties.length) system += `\n\nPROPERTY RECORDS FOR THIS QUESTION [S21] (market = Layer 3 ZIP context [S23] [S24]; comps = similar homes and nearby sales [S27]) (looked up in the 2026 tax roll for the addresses the owner typed; JSON):\n${JSON.stringify(properties)}\n\nowner_facts (ticked by the owner, not verified): ${JSON.stringify(facts)}`;
   const res = await askWithFallback(key, system, messages, 4000);
 
   if (!res.ok) {
