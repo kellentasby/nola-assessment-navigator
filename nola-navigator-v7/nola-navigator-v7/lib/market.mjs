@@ -7,11 +7,14 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 
+// Data files may be uploaded as .csv.gz or as base64 text (.b64) when binary upload is unavailable; .b64 wins if present.
+function readData(name) { try { return Buffer.from(readFileSync(new URL(`../data/${name}.b64`, import.meta.url), "utf8").replace(/\s+/g, ""), "base64"); } catch { return readFileSync(new URL(`../data/${name}.csv.gz`, import.meta.url)); } }
+
 let GEO = null, Z = null, BG = null;
 function load() {
   if (GEO) return;
   GEO = new Map();
-  const lines = gunzipSync(readFileSync(new URL("../data/geo.csv.gz", import.meta.url))).toString("utf8").split("\n");
+  const lines = gunzipSync(readData("geo")).toString("utf8").split("\n");
   for (let i = 1; i < lines.length; i++) {
     const [id, bg, zip, lat, lon] = lines[i].split(",");
     if (id) GEO.set(id, { bg, zip: zip || null, lat: lat ? Number(lat) : null, lon: lon ? Number(lon) : null });
