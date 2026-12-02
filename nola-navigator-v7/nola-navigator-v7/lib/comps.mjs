@@ -8,6 +8,9 @@
 //       trimmed to roll/sale between 0.3 and 3. No owner names. (source tag S27 in kb.mjs)
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+
+// Data files may be uploaded as .csv.gz or as base64 text (.b64) when binary upload is unavailable; .b64 wins if present.
+function readData(name) { try { return Buffer.from(readFileSync(new URL(`../data/${name}.b64`, import.meta.url), "utf8").replace(/\s+/g, ""), "base64"); } catch { return readFileSync(new URL(`../data/${name}.csv.gz`, import.meta.url)); } }
 import { rawRecord, assessRaw } from "./parcels.mjs";
 import { neighbors } from "./market.mjs";
 
@@ -16,7 +19,7 @@ function loadSales() {
   if (SALES) return SALES;
   SALES = new Map();
   try {
-    const lines = gunzipSync(readFileSync(new URL("../data/sales.csv.gz", import.meta.url))).toString("utf8").split("\n");
+    const lines = gunzipSync(readData("sales")).toString("utf8").split("\n");
     for (let i = 1; i < lines.length; i++) {
       const [pid, ym, p] = lines[i].split(",");
       if (pid) SALES.set(pid, { sold: `20${ym.slice(0, 2)}-${ym.slice(2)}`, price: Number(p) * 100 });
